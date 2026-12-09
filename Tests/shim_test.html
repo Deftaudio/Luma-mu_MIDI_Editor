@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>juce_host.js test</title>
+<style>
+  body { margin: 0; font: 13px system-ui, sans-serif; background: #222; color: #ddd; }
+  #log { padding: 8px 12px; white-space: pre; max-height: 140px; overflow: auto; border-bottom: 1px solid #444; }
+  iframe { border: 0; width: 100%; height: calc(100vh - 160px); }
+</style>
+</head>
+<body>
+<!-- Loads editor/index.html the way the plugin serves it (WebResources.cpp:
+     juce_host_state.js + juce_host.js before luma_midi.js), with a fake JUCE
+     backend standing in for the plugin. Serve this repository's folder
+     (python3 -m http.server) and open /Tests/shim_test.html. The test
+     functions are on window.shim. -->
+<div id="log"></div>
+<iframe id="editor" title="Editor under test"></iframe>
+<script>
+'use strict';
+const log = (t) => { document.getElementById('log').textContent += t + '\n'; };
+// What the fake plugin received from the page, and its listeners
+window.shim = { emitted: [], listeners: {}, state: null };
+
+window.shim.start = async function (init) {
+  shim.emitted = []; shim.listeners = {};
+  const html = await (await fetch('/editor/index.html')).text();
+  const marker = '<script src="luma_midi.js"></' + 'script>';
+  const injected = html.replace(marker,
+    '<script>window.__JUCE__ = { backend: {' +
+    ' emitEvent: (n, p) => parent.shim.emitted.push([n, JSON.parse(JSON.stringify(p))]),' +
+    ' addEventListener: (n, f) => { (parent.shim.listeners[n] = parent.shim.listeners[n] || []).push(f); } } };' +
+    'window.LumaHostInit = ' + JSON.stringify(init) + ';</' + 'script>\n' +
+    '<script src="/web/juce_host.js"></' + 'script>\n' + marker);
+  const frame = document.getElementById('editor');
+  await new Promise(res => { frame.onload = res; frame.srcdoc = injected.replace('<head>', '<head><base href="/editor/">'); });
+  await new Promise(r => setTimeout(r, 200));
+  log('editor loaded');
+  return frame.contentWindow;
+};
+// The plugin sends an event to the page
+window.shim.fire = (name, payload) => (shim.listeners[name] || []).forEach(f => f(payload));
+</script>
+</body>
+</html>

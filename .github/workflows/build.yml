@@ -1,0 +1,80 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, windows-2022]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Get JUCE
+        run: git clone --depth 1 --branch 8.0.17-security https://github.com/juce-framework/JUCE.git deps/JUCE
+
+      # JUCE links WebView2 (the editor's web view on Windows) statically: it
+      # looks for the SDK in the NuGet package folder
+      - name: Get the WebView2 SDK (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Register-PackageSource -ProviderName NuGet -Name nugetRepository -Location https://www.nuget.org/api/v2 -Force -Trusted
+          Install-Package Microsoft.Web.WebView2 -Scope CurrentUser -RequiredVersion 1.0.1901.177 -Source nugetRepository -Force
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLUMA_COPY_PLUGINS=OFF
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Package (macOS)
+        if: runner.os == 'macOS'
+        working-directory: build/LumaMuEditor_artefacts/Release
+        run: |
+          # Ad-hoc signature (no Developer ID): Apple Silicon only loads signed code
+          for b in "AU/Luma-mu MIDI Editor.component" "VST3/Luma-mu MIDI Editor.vst3" "Standalone/Luma-mu MIDI Editor.app"; do
+            codesign --force --deep --sign - "$b"
+          done
+          zip -qry "$GITHUB_WORKSPACE/Luma-mu-MIDI-Editor-macOS.zip" VST3 AU Standalone
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        working-directory: build/LumaMuEditor_artefacts/Release
+        shell: pwsh
+        run: Compress-Archive -Path VST3, Standalone -DestinationPath "$env:GITHUB_WORKSPACE/Luma-mu-MIDI-Editor-Windows.zip"
+
+      - name: Upload plugins
+        uses: actions/upload-artifact@v4
+        with:
+          name: Luma-mu-MIDI-Editor-${{ runner.os }}
+          path: Luma-mu-MIDI-Editor-${{ runner.os }}.zip
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          for f in *.zip; do mv "$f" "${f%.zip}-$GITHUB_REF_NAME.zip"; done
+          gh release create "$GITHUB_REF_NAME" *.zip --repo "$GITHUB_REPOSITORY" \
+            --title "Luma-mu MIDI Editor $GITHUB_REF_NAME" --generate-notes
