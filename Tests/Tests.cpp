@@ -145,11 +145,21 @@ static void testExternalRoute()
         std::printf ("skip  external route: no virtual MIDI ports\n");
         return;
     }
-    juce::Thread::sleep (200);   // let CoreMIDI publish the ports
-
     LumaMidiProcessor p;
     juce::String id;
-    for (auto& port : p.listPorts()) if (port.name == "Luma-mu MIDI Test") id = port.id;
+    // Let CoreMIDI publish the ports. On a machine without a MIDI session (the
+    // CI's headless macOS runners) virtual ports are created but never listed:
+    // then there is nothing to test the external route against.
+    for (int t = 0; t < 2000 && id.isEmpty(); t += 50)
+    {
+        for (auto& port : p.listPorts()) if (port.name == "Luma-mu MIDI Test") id = port.id;
+        if (id.isEmpty()) juce::Thread::sleep (50);
+    }
+    if (id.isEmpty())
+    {
+        std::printf ("skip  external route: this machine does not list virtual MIDI ports\n");
+        return;
+    }
     CHECK (id.isNotEmpty(), "the fake Luma-mu is listed as one device (output + input of the same name)");
     p.selectPort (id);
     CHECK (p.getRoute() == LumaMidiProcessor::Route::external && p.getPortStatus().isEmpty(), "external route: the port opens");

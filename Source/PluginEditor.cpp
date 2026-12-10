@@ -67,9 +67,20 @@ LumaMidiEditor::LumaMidiEditor (LumaMidiProcessor& p)
     addAndMakeVisible (*browser);
     browser->goToURL (juce::WebBrowserComponent::getResourceProviderRoot());
 
+    // Wide enough for the Drums tab's five sections (Body, Metal, Noise,
+    // Effects, Output) in one row, next to the always-visible scroll bar,
+    // and tall enough to show every tab's controls down to the keyboard.
+    // Never larger than the screen.
+    constexpr int defaultWidth = 1480, defaultHeight = 951;
+    int width = defaultWidth, height = defaultHeight;
+    if (const auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+    {
+        width = juce::jmin (defaultWidth, display->userArea.getWidth() - 40);
+        height = juce::jmin (defaultHeight, display->userArea.getHeight() - 80);   // room for the host's window title and toolbar
+    }
     setResizable (true, true);
-    setResizeLimits (420, 360, 2400, 1800);
-    setSize (1180, 820);
+    setResizeLimits (420, 360, 2400, 2400);
+    setSize (juce::jmax (420, width), juce::jmax (360, height));
     lastPorts = juce::JSON::toString (portsVar(), true);
     startTimerHz (60);
 }

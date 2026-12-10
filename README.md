@@ -2,6 +2,8 @@
 
 The editor for the **Luma-mu MIDI firmware** (the PicoROM firmware that makes the Luma-mu a USB MIDI sound module) as a **VST3 / AU plugin and a standalone app**, for **macOS and Windows**. It shows the same page as the firmware's web editor, with the same tabs, presets, library, CPU monitor and keyboard. The plugin makes no sound.
 
+![Luma-mu MIDI Editor: the Drums tab, in the standalone app](docs/screenshot.jpg)
+
 **Downloads:** the [Releases](../../releases) page, with a macOS zip (AU, VST3, Standalone; universal) and a Windows zip (VST3, Standalone).
 
 ## Two ways to reach the Luma-mu
