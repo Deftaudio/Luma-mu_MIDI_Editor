@@ -6,6 +6,24 @@ The editor for the **Luma-mu MIDI firmware** (the PicoROM firmware that makes th
 
 **Downloads:** the [Releases](../../releases) page, with a macOS zip (AU, VST3, Standalone; universal) and a Windows zip (VST3, Standalone).
 
+## Firmware
+
+The editor needs a **PicoROM running the PicoROM MIDI firmware**. That firmware turns the Luma-mu into a USB MIDI sound module, and the editor sets up its sounds over MIDI. With a plain EPROM, or a PicoROM running the original PicoROM firmware or the PicoROM DAC firmware, the Luma-mu has no MIDI port, so there is nothing to edit.
+
+**Firmware files:** the `.uf2` files for the PicoROM ROM, MIDI and DAC firmware are on GitHub: [Luma-mu firmware updates](https://github.com/Deftaudio/Luma/tree/main/Luma-mu).
+
+**Installing it:** the PicoROM takes a new firmware in its update mode, where it shows up on the computer as a drive named **RPI-RP2**. Copy the `.uf2` onto that drive, and the PicoROM restarts by itself once the copy is done.
+
+- **From the original PicoROM firmware or the PicoROM MIDI firmware:** use **PicoROM FW Update Mode** in Luma.tools (Luma-Mu mode, Advanced tab). It works over the PicoROM's USB serial port.
+- **From the PicoROM DAC firmware:** it is a USB audio device with no serial port, so use the Luma-mu's voice knob right after power-on:
+  1. Unplug the PicoROM's USB cable. Set the voice knob to **0** and turn on the Eurorack system.
+  2. Within **3 seconds**, turn the knob **0 → 7 → 0 → 7 → 5** and leave it on 5.
+  3. After a moment on 5, both LEDs light: the PicoROM is in firmware update mode. Plug the USB cable in, and the RPI-RP2 drive appears.
+
+  The USB cable must be unplugged when the rack powers on: USB keeps the PicoROM powered while the rack is off, so turning the rack on is then not a power-on and the 3 seconds never start. Only the knob's turning points count, not the numbers it passes on the way. If you don't copy a file, the next power-on starts the DAC firmware as before. DAC firmware from before this gesture still needs the **USB** and **GND** pads next to the RP2040 jumpered while powering on.
+
+The bank stored on the PicoROM may be lost when you change its firmware: save it first (Save Bank or Save ROM in Luma.tools).
+
 ## Two ways to reach the Luma-mu
 
 The editor's **Device** menu lists the computer's MIDI ports, plus **Luma-mu via DAW track**, which is listed last.
@@ -93,7 +111,3 @@ The **Build** workflow (`.github/workflows/build.yml`) runs on every push, on ma
 ## Licence
 
 AGPLv3 (see `LICENSE` and `COPYING`), as JUCE is used under its AGPLv3 licence. The editor page in `editor/` is also available on its own under the BSD 2-Clause licence, with the Luma-mu MIDI firmware.
-
-## Not yet verified
-
-- **DAWs:** the plugin hasn't been tried in a DAW. The Standalone app opens and shows the editor.
